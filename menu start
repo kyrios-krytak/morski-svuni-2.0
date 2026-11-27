@@ -1,0 +1,160 @@
+import pygame
+import random
+import sys
+import os
+import math
+import array
+
+pygame.mixer.pre_init(44100, -16, 2, 512)
+pygame.init()
+
+try:
+    if not pygame.mixer.get_init():
+        pygame.mixer.init(44100, -16, 2, 512)
+except Exception as error:
+    print("Звук недоступний:", error)
+
+print("Звук (частота, формат, канали):", pygame.mixer.get_init())
+
+
+WIDTH = 1200
+HEIGHT = 700
+
+window = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
+screen = pygame.Surface((WIDTH, HEIGHT))
+
+pygame.display.set_caption("Морські свині!!!")
+
+clock = pygame.time.Clock()
+
+font = pygame.font.SysFont("arial", 28)
+small_font = pygame.font.SysFont("arial", 18)
+button_font = pygame.font.SysFont("arial", 30, bold=True)
+
+_font_cache = {}
+
+
+def get_font(size, bold=True):
+    size = max(int(size), 6)
+    key = (size, bold)
+
+    if key not in _font_cache:
+        _font_cache[key] = pygame.font.SysFont("arial", size, bold=bold)
+
+    return _font_cache[key]
+
+
+view = {"scale": 1.0, "x": 0, "y": 0}
+fullscreen = False
+windowed_size = (WIDTH, HEIGHT)
+
+
+def present():
+    """Показує віртуальне полотно у вікні з чорними смугами по краях."""
+
+    win = pygame.display.get_surface()
+    win_w, win_h = win.get_size()
+
+    scale = min(win_w / WIDTH, win_h / HEIGHT)
+
+    w = max(int(WIDTH * scale), 1)
+    h = max(int(HEIGHT * scale), 1)
+
+    x = (win_w - w) // 2
+    y = (win_h - h) // 2
+
+    view["scale"] = scale
+    view["x"] = x
+    view["y"] = y
+
+    win.fill((0, 0, 0))
+
+    if (w, h) == (WIDTH, HEIGHT):
+        win.blit(screen, (x, y))
+    else:
+        win.blit(pygame.transform.smoothscale(screen, (w, h)), (x, y))
+
+    pygame.display.flip()
+
+
+def to_virtual(pos):
+    """Координати миші у вікні -> координати на віртуальному полотні."""
+
+    return (
+        int((pos[0] - view["x"]) / view["scale"]),
+        int((pos[1] - view["y"]) / view["scale"])
+    )
+
+
+def mouse_pos():
+    return to_virtual(pygame.mouse.get_pos())
+
+
+def set_fullscreen(value):
+    global fullscreen
+    global windowed_size
+
+    if value and not fullscreen:
+        windowed_size = pygame.display.get_surface().get_size()
+        pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        fullscreen = True
+
+    elif not value and fullscreen:
+        pygame.display.set_mode(windowed_size, pygame.RESIZABLE)
+        fullscreen = False
+
+
+def get_events():
+    """Усі події з уже перерахованими координатами миші.
+    F11 — повноекранний режим, Esc — вихід з нього."""
+
+    global saved_volume
+
+    events = []
+
+    for event in pygame.event.get():
+
+        if event.type == pygame.KEYDOWN:
+
+            # + / - — гучність, M — вимкнути або увімкнути звук
+            if event.key in (pygame.K_EQUALS, pygame.K_PLUS, pygame.K_KP_PLUS):
+                set_volume(SOUND_VOLUME + 0.1)
+                continue
+
+            if event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
+                set_volume(SOUND_VOLUME - 0.1)
+                continue
+
+            if event.key == pygame.K_m:
+                if SOUND_VOLUME > 0:
+                    saved_volume = SOUND_VOLUME
+                    set_volume(0)
+                else:
+                    set_volume(saved_volume or 0.5)
+                continue
+
+            if event.key == pygame.K_F11:
+                set_fullscreen(not fullscreen)
+                continue
+
+            if event.key == pygame.K_ESCAPE and fullscreen:
+                set_fullscreen(False)
+                continue
+
+        if hasattr(event, "pos"):
+            data = dict(event.dict)
+            data["pos"] = to_virtual(event.pos)
+            event = pygame.event.Event(event.type, data)
+
+        events.append(event)
+
+    return events
+
+
+def set_hand_cursor(on):
+    try:
+        pygame.mouse.set_cursor(
+            pygame.SYSTEM_CURSOR_HAND if on else pygame.SYSTEM_CURSOR_ARROW
+        )
+    except Exception:
+        pass
