@@ -1,6 +1,4 @@
-# -----------------------------
-# Стан гри
-# -----------------------------
+
 
 def remaining(kind):
     placed = sum(1 for ship in player_fleet if ship.kind == kind)
