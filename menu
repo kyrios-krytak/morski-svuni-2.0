@@ -1,0 +1,70 @@
+# -----------------------------
+# Меню
+# -----------------------------
+
+def main_menu():
+
+    while True:
+
+        # Фон
+        if menu_bg:
+            screen.fill((0, 0, 0))
+            screen.blit(menu_bg, menu_rect)
+        else:
+            screen.fill(MENU_BG)
+
+        ox, oy = menu_rect.topleft
+        img_w, img_h = menu_rect.size
+
+        k = img_h / 600  # коефіцієнт масштабу, як у tkinter-версії
+
+        # Заголовок
+        title = get_font(36 * 1.33 * k).render(
+            "Морські свині!!!", True, MENU_TEXT
+        )
+        screen.blit(
+            title,
+            title.get_rect(
+                center=(ox + img_w * 0.5, oy + img_h * 0.07)
+            )
+        )
+
+        # Кнопки
+        play_button = pygame.Rect(0, 0, int(120 * k), int(55 * k))
+        play_button.center = (ox + img_w * 0.37, oy + img_h * 0.77)
+
+        exit_button = pygame.Rect(0, 0, int(110 * k), int(45 * k))
+        exit_button.center = (ox + img_w * 0.84, oy + img_h * 0.92)
+
+        mouse = mouse_pos()
+
+        play_hover = play_button.collidepoint(mouse)
+        exit_hover = exit_button.collidepoint(mouse)
+
+        draw_glass_button(play_button, "ГРАТИ", 14 * 1.33 * k, play_hover)
+        draw_glass_button(exit_button, "ВИЙТИ", 12 * 1.33 * k, exit_hover)
+
+        set_hand_cursor(play_hover or exit_hover)
+
+        for event in get_events():
+
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+
+            if (
+                event.type == pygame.MOUSEBUTTONDOWN
+                and event.button == 1
+            ):
+
+                if play_button.collidepoint(event.pos):
+                    set_hand_cursor(False)
+                    reset_game()
+                    game()
+
+                if exit_button.collidepoint(event.pos):
+                    pygame.quit()
+                    sys.exit()
+
+        present()
+        clock.tick(60)
