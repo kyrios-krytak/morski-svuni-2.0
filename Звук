@@ -1,0 +1,137 @@
+# -----------------------------
+# Звуки
+# -----------------------------
+# Файли шукаються в assets: hit.wav / sunk.wav (також .ogg або .mp3).
+# Якщо файлу немає — гра просто йде без цього звуку.
+
+def load_sound(base_name):
+    for ext in (".wav", ".ogg", ".mp3"):
+        path = os.path.join(ASSETS, base_name + ext)
+
+        if os.path.exists(path):
+            try:
+                return pygame.mixer.Sound(path)
+            except Exception:
+                pass
+
+    print("Файл звуку не знайдено:", base_name, "— використовую вбудований")
+    return None
+
+
+def make_boom(
+        duration,
+        start_freq,
+        end_freq,
+        sweep,
+        tone_decay,
+        noise_mix,
+        noise_decay,
+        bubbles=0
+):
+    """Створює звук вибуху в коді (без файлів):
+    низький тон, що падає по висоті, + шум + (за бажанням) булькіт."""
+
+    init = pygame.mixer.get_init()
+
+    if not init:
+        return None
+
+    rate, _, channels = init
+
+    rng = random.Random(7)
+    count = int(rate * duration)
+    data = array.array("h")
+
+    phase = 0.0
+    noise_state = 0.0
+
+    bubble_list = [
+        (
+            0.45 + i * (0.85 / max(bubbles, 1)),
+            rng.uniform(0.6, 1.4)
+        )
+        for i in range(bubbles)
+    ]
+
+    for i in range(count):
+
+        t = i / rate
+
+        freq = end_freq + (start_freq - end_freq) * math.exp(-t * sweep)
+        phase += 2 * math.pi * freq / rate
+
+        tone = math.sin(phase) * math.exp(-t * tone_decay)
+
+        noise_state += (rng.uniform(-1, 1) - noise_state) * 0.3
+        noise = noise_state * math.exp(-t * noise_decay)
+
+        sample = tone + noise_mix * noise
+
+        for start, mult in bubble_list:
+            tt = t - start
+
+            if 0 <= tt < 0.08:
+                bubble_freq = 300 + 900 * (tt / 0.08) * mult
+                sample += (
+                    0.25
+                    * math.sin(2 * math.pi * bubble_freq * tt)
+                    * math.exp(-tt * 40)
+                )
+
+        value = int(max(-1.0, min(1.0, sample * 0.55)) * 32767)
+
+        for _ in range(channels):
+            data.append(value)
+
+    return pygame.mixer.Sound(buffer=data.tobytes())
+
+
+# Спочатку шукаємо файли в assets, якщо їх немає — беремо вбудований звук
+hit_sound = load_sound("hit") or make_boom(      # влучання
+    0.45, 180, 45, 8, 9, 0.8, 28
+)
+
+sunk_sound = load_sound("sunk") or make_boom(    # потоплення корабля
+    1.6, 120, 30, 2.2, 2.6, 1.2, 6, bubbles=9
+)
+
+# Гучність: від 0.0 (тиша) до 1.0 (максимум)
+SOUND_VOLUME = 0.5
+saved_volume = SOUND_VOLUME
+
+
+def set_volume(value):
+    global SOUND_VOLUME
+
+    SOUND_VOLUME = round(max(0.0, min(1.0, value)), 2)
+
+    for sound in (hit_sound, sunk_sound):
+        if sound:
+            sound.set_volume(SOUND_VOLUME)
+
+
+set_volume(SOUND_VOLUME)
+
+sound_queue = []  # (час відтворення в мс, звук)
+
+
+def schedule_sound(sound, delay=0):
+    """Поставити звук у чергу (delay — затримка в мілісекундах)."""
+
+    if sound:
+        sound_queue.append((pygame.time.get_ticks() + delay, sound))
+
+
+def update_sounds():
+    now = pygame.time.get_ticks()
+
+    for item in sound_queue[:]:
+        play_time, sound = item
+
+        if now >= play_time:
+            sound_queue.remove(item)
+
+            try:
+                sound.play()
+            except Exception:
+                pass
