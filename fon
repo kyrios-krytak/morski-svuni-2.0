@@ -1,0 +1,62 @@
+# -----------------------------
+# Фон
+# -----------------------------
+
+BACKGROUND_PATHS = [
+    "background.jpg",
+    os.path.join(ASSETS, "background.jpg"),
+    os.path.join(ASSETS, "background.png"),
+]
+
+
+def load_background():
+    for path in BACKGROUND_PATHS:
+
+        if os.path.exists(path):
+            try:
+                return pygame.image.load(path).convert()
+            except Exception:
+                pass
+
+    print("Не вдалося знайти фон:", BACKGROUND_PATHS[0])
+    return None
+
+
+def build_backgrounds(original):
+    """menu_bg — картинка вписана повністю (як у tkinter),
+    game_bg — картинка на весь екран (обрізається по краях) + світла вуаль."""
+
+    if original is None:
+        # Без картинки меню займає ту саму пропорцію, що й вікно 534x600
+        menu_rect = pygame.Rect(0, 0, int(HEIGHT * 534 / 600), HEIGHT)
+        menu_rect.center = (WIDTH // 2, HEIGHT // 2)
+        return None, menu_rect, None
+
+    ow, oh = original.get_size()
+
+    # Меню: вписати без спотворень
+    fit = min(WIDTH / ow, HEIGHT / oh)
+    menu_bg = pygame.transform.smoothscale(
+        original,
+        (int(ow * fit), int(oh * fit))
+    )
+    menu_rect = menu_bg.get_rect(center=(WIDTH // 2, HEIGHT // 2))
+
+    # Гра: заповнити весь екран
+    cover = max(WIDTH / ow, HEIGHT / oh)
+    big = pygame.transform.smoothscale(
+        original,
+        (int(ow * cover) + 1, int(oh * cover) + 1)
+    )
+
+    game_bg = pygame.Surface((WIDTH, HEIGHT))
+    game_bg.blit(big, big.get_rect(center=(WIDTH // 2, HEIGHT // 2)))
+
+    veil = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+    veil.fill((255, 255, 255, GAME_VEIL_ALPHA))
+    game_bg.blit(veil, (0, 0))
+
+    return menu_bg, menu_rect, game_bg
+
+
+menu_bg, menu_rect, game_bg = build_backgrounds(load_background())
