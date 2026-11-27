@@ -1,0 +1,60 @@
+# -----------------------------
+# Хід комп'ютера
+# -----------------------------
+
+def computer_turn():
+
+    position = None
+
+    # Якщо вже влучив — добиває сусідні клітинки
+    while ai_targets:
+        candidate = ai_targets.pop()
+
+        if (
+                candidate not in player_hits
+                and
+                candidate not in player_misses
+        ):
+            position = candidate
+            break
+
+    if position is None:
+        while True:
+            candidate = (random.randint(0, 9), random.randint(0, 9))
+
+            if (
+                    candidate not in player_hits
+                    and
+                    candidate not in player_misses
+            ):
+                position = candidate
+                break
+
+    ship = ship_at(player_fleet, position)
+
+    if ship is None:
+        player_misses.add(position)
+        return "miss"
+
+    player_hits.add(position)
+
+    if ship.is_sunk(player_hits):
+        mark_around(ship, player_hits, player_misses)
+        ai_targets.clear()
+        return "sunk"
+
+    else:
+        row, col = position
+
+        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            neighbour = (row + dr, col + dc)
+
+            if (
+                    0 <= neighbour[0] < BOARD_SIZE
+                    and 0 <= neighbour[1] < BOARD_SIZE
+                    and neighbour not in player_hits
+                    and neighbour not in player_misses
+            ):
+                ai_targets.append(neighbour)
+
+        return "hit"
