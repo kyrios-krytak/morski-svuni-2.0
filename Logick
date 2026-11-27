@@ -1,0 +1,53 @@
+# -----------------------------
+# Стан гри
+# -----------------------------
+
+def remaining(kind):
+    placed = sum(1 for ship in player_fleet if ship.kind == kind)
+    return SHIP_CLASSES[kind]["count"] - placed
+
+
+def first_available():
+    for kind in range(len(SHIP_CLASSES)):
+        if remaining(kind) > 0:
+            return kind
+
+    return None
+
+
+def reset_game():
+    global player_fleet
+    global enemy_fleet
+    global player_hits
+    global player_misses
+    global enemy_hits
+    global enemy_misses
+    global message
+    global game_over
+    global placing
+    global selected_class
+    global horizontal
+    global ai_targets
+
+    # Гравець спочатку сам розставляє кораблі
+    player_fleet = []
+    enemy_fleet = random_fleet()
+
+    player_hits = set()
+    player_misses = set()
+
+    enemy_hits = set()
+    enemy_misses = set()
+
+    sound_queue.clear()
+
+    placing = True
+    selected_class = 0
+    horizontal = True
+    ai_targets = []
+
+    message = "Розстав свій флот"
+    game_over = False
+
+
+reset_game()
